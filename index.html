@@ -114,7 +114,10 @@
       border: 1px solid var(--line);
       border-radius: 18px;
       background: linear-gradient(145deg, rgba(31, 36, 64, .96), rgba(24, 28, 50, .96));
-      text-decoration: none;
+      color: var(--text);
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
       transition: transform .18s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease;
       -webkit-tap-highlight-color: transparent;
     }
@@ -129,6 +132,7 @@
       content: "";
       filter: blur(1px);
       transition: transform .2s ease;
+      pointer-events: none;
     }
     .game-card:hover { z-index: 1; transform: translateY(-4px); border-color: rgba(196, 181, 253, .48); background: var(--surface-hover); box-shadow: 0 15px 34px rgba(0, 0, 0, .22); }
     .game-card:hover::after { transform: scale(1.25); }
@@ -136,12 +140,34 @@
     .card-top, .card-bottom { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .game-icon { display: grid; width: 48px; height: 48px; place-items: center; border: 1px solid rgba(255,255,255,.1); border-radius: 14px; background: rgba(255,255,255,.07); font-size: 25px; }
     .play-indicator { color: var(--muted); font-size: 1.15rem; transition: color .18s, transform .18s; }
-    .game-card:hover .play-indicator { color: var(--accent-bright); transform: translateX(3px); }
+    .game-card:hover .play-indicator { color: var(--accent-bright); transform: translateY(2px); }
     .game-title { margin: 18px 0 5px; font-size: 1.12rem; font-weight: 750; letter-spacing: -.025em; }
     .game-description { margin: 0; color: var(--muted); font-size: .88rem; line-height: 1.4; }
     .game-tag { padding: 5px 9px; border: 1px solid var(--line); border-radius: 999px; color: #c7cbea; font-size: .73rem; }
     .empty-state { grid-column: 1 / -1; padding: 42px 20px; border: 1px dashed var(--line); border-radius: 16px; color: var(--muted); text-align: center; }
 
+    #player {
+      width: min(1100px, calc(100% - 24px));
+      max-width: none;
+      height: min(820px, calc(100dvh - 24px));
+      max-height: none;
+      padding: 0;
+      overflow: hidden;
+      border: 1px solid rgba(209, 213, 255, .2);
+      border-radius: 18px;
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, .6);
+    }
+    #player::backdrop { background: rgba(5, 7, 18, .82); backdrop-filter: blur(7px); }
+    .player-header { display: flex; min-height: 58px; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px 10px 18px; border-bottom: 1px solid var(--line); }
+    #player-title { margin: 0; font-size: 1rem; }
+    .player-actions { display: flex; align-items: center; gap: 12px; }
+    .open-game { color: var(--accent-bright); font-size: .88rem; text-decoration: none; }
+    .open-game:hover { text-decoration: underline; }
+    #close-player { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.06); color: var(--text); font-size: 1.4rem; cursor: pointer; }
+    #close-player:hover { background: rgba(255,255,255,.12); }
+    #game-frame { display: block; width: 100%; height: calc(100% - 58px); border: 0; background: #fff; }
     footer { padding: 20px 0 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: .82rem; text-align: center; }
 
     @media (max-width: 600px) {
@@ -157,6 +183,9 @@
       .game-icon { width: 42px; height: 42px; font-size: 22px; }
       .game-title { font-size: 1rem; }
       .game-description { font-size: .8rem; }
+      #player { border-radius: 12px; }
+      .player-header { padding-left: 12px; }
+      .open-game { font-size: .8rem; }
     }
     @media (max-width: 360px) { #game-grid { grid-template-columns: 1fr; } }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
@@ -198,6 +227,17 @@
     <footer>Made for playing. Choose a game and have fun!</footer>
   </div>
 
+  <dialog id="player" aria-labelledby="player-title">
+    <div class="player-header">
+      <h2 id="player-title">Playing</h2>
+      <div class="player-actions">
+        <a id="open-game" class="open-game" href="" target="_blank" rel="noopener noreferrer">Open in new tab ↗</a>
+        <button id="close-player" type="button" aria-label="Close game">×</button>
+      </div>
+    </div>
+    <iframe id="game-frame" title="Game" allow="fullscreen; autoplay; gamepad" allowfullscreen></iframe>
+  </dialog>
+
   <script>
     // Add games here with a name, link, short description, and icon.
     const games = [
@@ -210,6 +250,31 @@
     const grid = document.getElementById("game-grid");
     const count = document.getElementById("count");
     const search = document.getElementById("search");
+    const player = document.getElementById("player");
+    const playerTitle = document.getElementById("player-title");
+    const gameFrame = document.getElementById("game-frame");
+    const openGame = document.getElementById("open-game");
+
+    function startGame(game) {
+      playerTitle.textContent = game.name;
+      gameFrame.title = `${game.name} game`;
+      gameFrame.src = game.url;
+      openGame.href = game.url;
+      player.showModal();
+    }
+
+    function closeGame() {
+      player.close();
+    }
+
+    document.getElementById("close-player").addEventListener("click", closeGame);
+    player.addEventListener("close", () => {
+      // Stop the game and its audio when the player is dismissed.
+      gameFrame.src = "about:blank";
+    });
+    player.addEventListener("click", (event) => {
+      if (event.target === player) closeGame();
+    });
 
     function renderGames(list) {
       grid.replaceChildren();
@@ -224,13 +289,12 @@
       }
 
       list.forEach((game) => {
-        const card = document.createElement("a");
+        const card = document.createElement("button");
         card.className = "game-card";
-        card.href = game.url;
-        card.target = "_blank";
-        card.rel = "noopener noreferrer";
+        card.type = "button";
         card.style.setProperty("--glow", game.glow);
-        card.setAttribute("aria-label", `Play ${game.name} (opens in a new tab)`);
+        card.setAttribute("aria-label", `Play ${game.name} in this page`);
+        card.addEventListener("click", () => startGame(game));
 
         const top = document.createElement("div");
         top.className = "card-top";
@@ -241,7 +305,7 @@
         const arrow = document.createElement("span");
         arrow.className = "play-indicator";
         arrow.setAttribute("aria-hidden", "true");
-        arrow.textContent = "↗";
+        arrow.textContent = "▶";
         top.append(icon, arrow);
 
         const title = document.createElement("h3");
